@@ -69,7 +69,22 @@ void mod_envios_menu(void) {
                 delwin(form);
                 touchwin(win);
             }
-        } else if(c=='b'||c=='B'||c==KEY_F(2)){char tmp[25]=""; leer_cadena_segura(win,LINES-6,2,tmp,sizeof(tmp),VAL_NUMERICO); Envio e;if(tmp[0])auditoria_registrar("buscar envio",tmp);if(tmp[0]&&envios_buscar_por_id(atoi(tmp),&e)) mvwprintw(win,LINES-5,2,"%s | estado %d | L %.2f",e.codigo_guia,e.estado_actual,e.costo_envio);else mvwprintw(win,LINES-5,2,"Envio no encontrado");wrefresh(win);wgetch(win);}
+        } else if(c=='b'||c=='B'||c==KEY_F(2)){
+            WINDOW *form = ui_pantalla_formulario("BUSCAR ENVIO", "Ingrese el ID del envio que desea consultar");
+            if (form) {
+                char tmp[25] = "";
+                Envio e;
+                mvwprintw(form, 6, 3, "ID de envio:");
+                leer_cadena_segura(form, 6, 20, tmp, sizeof(tmp), VAL_NUMERICO);
+                if (tmp[0]) auditoria_registrar("buscar envio", tmp);
+                if (tmp[0] && envios_buscar_por_id(atoi(tmp), &e))
+                    mvwprintw(form, 9, 3, "%s | Estado %d | L %.2f", e.codigo_guia, e.estado_actual, e.costo_envio);
+                else mvwprintw(form, 9, 3, "Envio no encontrado");
+                ui_esperar(form, "Presione una tecla para regresar.");
+                delwin(form);
+                touchwin(win);
+            }
+        }
     }
     delwin(win);
 }

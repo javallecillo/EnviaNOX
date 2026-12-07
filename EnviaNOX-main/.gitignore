@@ -1,9 +1,0 @@
-# Binarios y objetos compilados
-*.o
-*.out
-envianox
-
-# Archivos de datos locales o temporales
-data/*.dat
-*.swp
-*~
