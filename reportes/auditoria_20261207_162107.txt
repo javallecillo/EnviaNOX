@@ -1,0 +1,12 @@
+ENVIANOX - Auditoria filtrada
+Texto: usuario=3
+Desde: 2026-12-06
+Hasta: 2026-12-07
+
+2026-12-07 12:38:51 | usuario=3:Jorge | inicio de sesion | acceso correcto
+2026-12-07 12:42:24 | usuario=3:Jorge | cierre de sesion | salida solicitada
+2026-12-07 16:18:18 | usuario=3:Jorge | inicio de sesion | acceso correcto
+2026-12-07 16:18:24 | usuario=3:Jorge | navegacion | admision de envios
+2026-12-07 16:18:28 | usuario=3:Jorge | navegacion | clientes
+2026-12-07 16:18:39 | usuario=3:Jorge | autorizacion administrativa | autorizacion para editar cliente
+2026-12-07 16:18:55 | usuario=3:Jorge | cierre de sesion | salida solicitada

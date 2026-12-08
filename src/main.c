@@ -20,7 +20,7 @@ static void mostrar_ayuda(void) {
     mvwprintw(ayuda, 4, 3, "Dentro de un modulo, N crea un registro y ESC vuelve.");
     mvwprintw(ayuda, 6, 3, "Los formularios aparecen en una pantalla independiente.");
     mvwprintw(ayuda, 8, 3, "Las acciones de cuenta y navegacion quedan auditadas.");
-    mvwprintw(ayuda, 10, 3, "Los reportes se guardan en reportes/ y se pueden consultar");
+    mvwprintw(ayuda, 10, 3, "Los reportes se guardan echn reportes/ y se pueden consultar");
     mvwprintw(ayuda, 11, 3, "desde el modulo de reportes.");
     mvwprintw(ayuda, 13, 3, "Presione una tecla para regresar.");
     wrefresh(ayuda);
@@ -32,10 +32,9 @@ int main(void) {
     int seleccion = 0;
     ui_inicializar();
     auth_inicializar();
-    if (LINES < 31 || COLS < 80) {
-        endwin();
-        fprintf(stderr, "EnviaNOX requiere una terminal de al menos 80x31.\n");
-        return 1;
+    if (!ui_esperar_tamano_minimo(80, 31)) {
+        ui_finalizar();
+        return 0;
     }
 
     Usuario sesion;
@@ -46,11 +45,14 @@ int main(void) {
 
     for (;;) {
         int c;
-        int menu_x = COLS / 2 - 3;
+        int cantidad_opciones = auth_es_admin() ? 9 : 7;
+        int alto_panel;
         WINDOW *panel;
+        if (!ui_esperar_tamano_minimo(80, 31)) break;
         clear();
         ui_titulo("ENVIANOX  |  GESTION LOGISTICA");
-        panel = newwin(LINES - 8, COLS - 6, 4, 3);
+        alto_panel = LINES - 8;
+        panel = newwin(alto_panel, COLS - 6, 4, 3);
         if (!panel) {
             endwin();
             fprintf(stderr, "No se pudo crear el panel principal.\n");
@@ -58,72 +60,60 @@ int main(void) {
         }
         keypad(panel, TRUE);
         ui_marco(panel, "CENTRO DE OPERACIONES");
-        ui_encabezado(panel, "Panel de gestion", "Flechas + ENTER o numero directo. Use ? para ayuda.");
+        ui_encabezado(panel, "Panel de gestion", "ARRIBA/ABAJO + ENTER para navegar. Use ? para ayuda.");
         mvwprintw(panel, 4, 3, "Usuario: %-28.28s Rol: %s", sesion.nombre_completo,
-                  sesion.rol == 1 ? "Administrador" : "Operador");
-        wattron(panel, COLOR_PAIR(3) | A_BOLD);
-        mvwprintw(panel, 6, 3, "OPERACIONES");
-        wattroff(panel, COLOR_PAIR(3) | A_BOLD);
-        if (seleccion == 0) wattron(panel, COLOR_PAIR(4) | A_BOLD);
-        mvwprintw(panel, 7, 4, "[1] Clientes");
-        if (seleccion == 0) wattroff(panel, COLOR_PAIR(4) | A_BOLD);
-        if (seleccion == 1) wattron(panel, COLOR_PAIR(4) | A_BOLD);
-        mvwprintw(panel, 8, 4, "[2] Admision de envios");
-        if (seleccion == 1) wattroff(panel, COLOR_PAIR(4) | A_BOLD);
-        if (seleccion == 2) wattron(panel, COLOR_PAIR(4) | A_BOLD);
-        mvwprintw(panel, 9, 4, "[3] Flota y repartidores");
-        if (seleccion == 2) wattroff(panel, COLOR_PAIR(4) | A_BOLD);
-        if (seleccion == 3) wattron(panel, COLOR_PAIR(4) | A_BOLD);
-        mvwprintw(panel, 10, 4, "[4] Asignacion y rutas");
-        if (seleccion == 3) wattroff(panel, COLOR_PAIR(4) | A_BOLD);
-        if (seleccion == 4) wattron(panel, COLOR_PAIR(4) | A_BOLD);
-        mvwprintw(panel, 11, 4, "[5] Trazabilidad");
-        if (seleccion == 4) wattroff(panel, COLOR_PAIR(4) | A_BOLD);
-        if (seleccion == 5) wattron(panel, COLOR_PAIR(4) | A_BOLD);
-        mvwprintw(panel, 12, 4, "[6] Sucursales");
-        if (seleccion == 5) wattroff(panel, COLOR_PAIR(4) | A_BOLD);
-        if (seleccion == 6) wattron(panel, COLOR_PAIR(4) | A_BOLD);
-        mvwprintw(panel, 13, 4, "[7] Reportes y liquidacion");
-        if (seleccion == 6) wattroff(panel, COLOR_PAIR(4) | A_BOLD);
-        if (sesion.rol == 1) {
+                      auth_es_admin() ? "Administrador" : "Usuario");
+        {
+            const char *opciones[] = {"Clientes", "Admision de envios", "Flota y repartidores",
+                "Asignacion y rutas", "Trazabilidad", "Sucursales", "Reportes y liquidacion",
+                "Administrar usuarios", "Auditoria"};
+            int i, ancho_menu = 30, inicio_menu = 6;
+            mvwvline(panel, inicio_menu - 1, ancho_menu, ACS_VLINE, alto_panel - inicio_menu - 3);
             wattron(panel, COLOR_PAIR(3) | A_BOLD);
-            mvwprintw(panel, 6, menu_x, "ADMINISTRACION");
+            mvwprintw(panel, inicio_menu - 1, 3, "MODULOS");
             wattroff(panel, COLOR_PAIR(3) | A_BOLD);
-            if (seleccion == 7) wattron(panel, COLOR_PAIR(4) | A_BOLD);
-            mvwprintw(panel, 7, menu_x + 1, "[8] Administrar usuarios");
-            if (seleccion == 7) wattroff(panel, COLOR_PAIR(4) | A_BOLD);
-            if (seleccion == 8) wattron(panel, COLOR_PAIR(4) | A_BOLD);
-            mvwprintw(panel, 8, menu_x + 1, "[9] Auditoria");
-            if (seleccion == 8) wattroff(panel, COLOR_PAIR(4) | A_BOLD);
+            for (i = 0; i < cantidad_opciones; i++) {
+                if (seleccion == i) wattron(panel, COLOR_PAIR(4) | A_BOLD);
+                mvwhline(panel, inicio_menu + i, 2, ' ', ancho_menu - 4);
+                mvwprintw(panel, inicio_menu + i, 3, "> [%d] %s", i + 1, opciones[i]);
+                if (seleccion == i) wattroff(panel, COLOR_PAIR(4) | A_BOLD);
+            }
+            wattron(panel, COLOR_PAIR(3) | A_BOLD);
+            mvwprintw(panel, inicio_menu, ancho_menu + 4, "RESUMEN OPERATIVO");
+            wattroff(panel, COLOR_PAIR(3) | A_BOLD);
+            mvwprintw(panel, inicio_menu + 2, ancho_menu + 4, "Envios registrados");
+            wattron(panel, COLOR_PAIR(5) | A_BOLD);
+            mvwprintw(panel, inicio_menu + 3, ancho_menu + 4, "%d", pers_cargar_envios());
+            wattroff(panel, COLOR_PAIR(5) | A_BOLD);
+            mvwprintw(panel, inicio_menu + 5, ancho_menu + 4, "Clientes registrados");
+            wattron(panel, COLOR_PAIR(5) | A_BOLD);
+            mvwprintw(panel, inicio_menu + 6, ancho_menu + 4, "%d", pers_cargar_clientes());
+            wattroff(panel, COLOR_PAIR(5) | A_BOLD);
+            mvwprintw(panel, inicio_menu + 8, ancho_menu + 4, "Sucursales activas");
+            wattron(panel, COLOR_PAIR(5) | A_BOLD);
+            mvwprintw(panel, inicio_menu + 9, ancho_menu + 4, "%d", pers_cargar_sucursales());
+            wattroff(panel, COLOR_PAIR(5) | A_BOLD);
+            mvwprintw(panel, inicio_menu + 12, ancho_menu + 4, "Modulo seleccionado");
+            mvwprintw(panel, inicio_menu + 13, ancho_menu + 4, "%s", opciones[seleccion]);
         }
-        wattron(panel, COLOR_PAIR(7));
-        mvwprintw(panel, getmaxy(panel) - 3, 3, "Resumen   Envios: %d   Clientes: %d   Sucursales: %d",
-                 pers_cargar_envios(), pers_cargar_clientes(), pers_cargar_sucursales());
-        wattroff(panel, COLOR_PAIR(7));
         mvprintw(LINES - 3, 3, "Ayuda [?]   |   Cerrar sesion [0 / ESC]");
         wrefresh(panel);
         refresh();
         c = wgetch(panel);
         delwin(panel);
         if (c == KEY_UP) {
-            if (seleccion < 7 && seleccion > 0) seleccion--;
-            else if (seleccion == 8) seleccion = 7;
+            if (seleccion > 0) seleccion--;
             continue;
         }
         if (c == KEY_DOWN) {
-            if (seleccion < 6) seleccion++;
-            else if (seleccion == 7) seleccion = 8;
-            continue;
-        }
-        if (c == KEY_LEFT && sesion.rol == 1 && seleccion >= 7) {
-            seleccion = seleccion == 7 ? 0 : 1;
-            continue;
-        }
-        if (c == KEY_RIGHT && sesion.rol == 1 && seleccion <= 1) {
-            seleccion = seleccion == 0 ? 7 : 8;
+            if (seleccion + 1 < cantidad_opciones) seleccion++;
             continue;
         }
         if (c == '\n' || c == KEY_ENTER) c = '1' + seleccion;
+        if (c >= '1' && c <= '7' && !auth_tiene_permiso(PERM_VER)) {
+            ui_esperar(stdscr, "Su rol no tiene permiso para consultar modulos.");
+            continue;
+        }
         if (c == '1') { auditoria_registrar("navegacion", "clientes"); mod_clientes_menu(); }
         else if (c == '2') { auditoria_registrar("navegacion", "admision de envios"); mod_envios_menu(); }
         else if (c == '3') { auditoria_registrar("navegacion", "flota y repartidores"); mod_flota_menu(); }
@@ -131,12 +121,17 @@ int main(void) {
         else if (c == '5') { auditoria_registrar("navegacion", "trazabilidad"); mod_trazabilidad_menu(); }
         else if (c == '6') { auditoria_registrar("navegacion", "sucursales"); mod_sucursales_menu(); }
         else if (c == '7') { auditoria_registrar("navegacion", "reportes y liquidacion"); mod_reportes_menu(); }
-        else if (c == '8' && sesion.rol == 1) { auditoria_registrar("navegacion", "administracion de usuarios"); mod_usuarios_menu(); }
-        else if (c == '9' && sesion.rol == 1) { auditoria_registrar("navegacion", "auditoria"); mod_auditoria_menu(); }
+        else if (c == '8' && auth_es_admin()) { auditoria_registrar("navegacion", "administracion de usuarios"); mod_usuarios_menu(); }
+        else if (c == '9' && auth_es_admin()) { auditoria_registrar("navegacion", "auditoria"); mod_auditoria_menu(); }
         else if (c == '?') mostrar_ayuda();
         else if (c == '0' || c == 27) {
             auditoria_registrar("cierre de sesion", "salida solicitada");
-            break;
+            ui_esperar(stdscr, "Sesion cerrada. Presione una tecla para iniciar sesion nuevamente.");
+            // Limpiar pantalla de fondo y volver a login
+            clear();
+            refresh();
+            if (!auth_login(&sesion)) break;
+            seleccion = 0;
         }
     }
     ui_finalizar();

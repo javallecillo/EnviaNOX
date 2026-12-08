@@ -36,6 +36,21 @@ void auth_inicializar(void) {
         central.activo = 1;
         pers_escribir("data/sucursales.dat", &central, sizeof(central));
     }
+    if (pers_contar("data/roles.dat", sizeof(RolSistema)) == 0) {
+        RolSistema admin, operador;
+        memset(&admin, 0, sizeof(admin));
+        admin.id_rol = 1;
+        strcpy(admin.nombre, "Administrador");
+        admin.permisos = PERM_TODOS;
+        admin.activo = 1;
+        memset(&operador, 0, sizeof(operador));
+        operador.id_rol = 2;
+        strcpy(operador.nombre, "Operador");
+        operador.permisos = PERM_VER | PERM_CREAR | PERM_EDITAR | PERM_ESTADO | PERM_REPORTES;
+        operador.activo = 1;
+        pers_escribir("data/roles.dat", &admin, sizeof(admin));
+        pers_escribir("data/roles.dat", &operador, sizeof(operador));
+    }
 }
 
 int auth_login(Usuario *sesion) {
@@ -81,4 +96,53 @@ int auth_login(Usuario *sesion) {
 }
 
 Usuario *auth_sesion_actual(void) { return &sesion_actual; }
-int auth_es_admin(void) { return sesion_actual.rol == 1; }
+
+int auth_tiene_permiso(unsigned int permiso) {
+    int i, n = pers_contar("data/roles.dat", sizeof(RolSistema));
+    RolSistema rol;
+    if (sesion_actual.rol == 1) return 1;
+    for (i = 0; i < n; i++) {
+        if (pers_leer("data/roles.dat", &rol, sizeof(rol), i) &&
+            rol.id_rol == sesion_actual.rol && rol.activo)
+            return (rol.permisos & permiso) == permiso;
+    }
+    return 0;
+}
+
+int auth_es_admin(void) { return auth_tiene_permiso(PERM_ADMIN); }
+
+int auth_autorizar_admin(const char *accion) {
+    WINDOW *form;
+    char username[25] = "", password[25] = "";
+    int i, n, autorizado = 0;
+    if (auth_es_admin()) return 1;
+    form = ui_pantalla_formulario("AUTORIZACION ADMINISTRATIVA", "Un administrador debe autorizar esta accion");
+    if (!form) return 0;
+    mvwprintw(form, 6, 3, "Usuario administrador:");
+    leer_cadena_segura(form, 6, 27, username, sizeof(username), VAL_ALFANUMERICO);
+    mvwprintw(form, 8, 3, "Contrasena:");
+    leer_cadena_segura(form, 8, 27, password, sizeof(password), VAL_PASSWORD);
+    if (!ui_formulario_cancelado()) {
+        n = pers_cargar_usuarios();
+        for (i = 0; i < n; i++) {
+            Usuario usuario;
+            if (pers_leer("data/usuarios.dat", &usuario, sizeof(usuario), i) &&
+                usuario.activo && usuario.rol == 1 &&
+                strcmp(usuario.username, username) == 0 &&
+                strcmp(usuario.password, password) == 0) {
+                autorizado = 1;
+                break;
+            }
+        }
+    }
+    if (autorizado) {
+        char detalle[96];
+        snprintf(detalle, sizeof(detalle), "autorizacion para %s", accion ? accion : "accion protegida");
+        auditoria_registrar("autorizacion administrativa", detalle);
+        ui_esperar(form, "Accion autorizada.");
+    } else {
+        ui_esperar(form, "Acceso denegado; credenciales administrativas invalidas.");
+    }
+    delwin(form);
+    return autorizado;
+}

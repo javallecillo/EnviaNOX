@@ -115,4 +115,11 @@ typedef struct {
     char observaciones[80];
 } Liquidacion;
 
+typedef struct {
+    int id_rol;
+    char nombre[40];
+    unsigned int permisos;
+    int activo;
+} RolSistema;
+
 #endif
